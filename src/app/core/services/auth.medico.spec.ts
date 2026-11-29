@@ -2,9 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { Auth } from './auth';
 
-/** Crea un token JWT falso (sin firma real) con el rol indicado. */
+/** Crea un token JWT falso (sin firma real) con el rol indicado, en formato Keycloak. */
 function tokenConRol(rol: string): string {
-  const payload = btoa(JSON.stringify({ sub: 'usuario@piedrazul.com', role: rol }));
+  const payload = btoa(JSON.stringify({
+    email: 'usuario@piedrazul.com',
+    exp: Math.floor(Date.now() / 1000) + 300,
+    realm_access: { roles: [rol] }
+  }));
   return `encabezado.${payload}.firma`;
 }
 

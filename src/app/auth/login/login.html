@@ -79,7 +79,7 @@
           <a class="forgot-link" routerLink="/auth/forgot-password">¿Olvidaste tu contraseña?</a>
         </div>
 
-        <button class="submit-btn" type="submit">Iniciar sesión</button>
+        <button class="submit-btn" type="submit" [disabled]="cargando()">{{ cargando() ? 'Ingresando...' : 'Iniciar sesión' }}</button>
 
         <p class="switch-mode">
           ¿No tienes cuenta? <a routerLink="/auth/register">Regístrate aquí</a>

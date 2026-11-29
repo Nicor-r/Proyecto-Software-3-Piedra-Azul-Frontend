@@ -16,6 +16,7 @@ export class Login {
   showPassword = false;
   mensajeExito = signal('');
   mensajeError = signal('');
+  cargando = signal(false);
 
   constructor(
     private fb: FormBuilder,
@@ -49,36 +50,38 @@ export class Login {
     };
     const rememberMe = this.loginForm.get('rememberMe')?.value ?? false;
 
+    this.cargando.set(true);
     this.auth.login(request, rememberMe).subscribe({
-      next: (response: any) => {
-        localStorage.setItem('token', response.token);
+      next: () => {
+        this.cargando.set(false);
         this.mensajeExito.set('Sesión iniciada correctamente');
-        setTimeout(() => {
-          if (this.auth.isAdmin()) {
-            this.router.navigate(['/admin/resumen']);
-          } else if (this.auth.isAgendador()) {
-            this.router.navigate(['/agendador/resumen']);
-          } else if (this.auth.isMedico()) {
-            this.router.navigate(['/medico']);
-          } else if (this.auth.isTherapist()) {
-            this.router.navigate(['/terapista/historial'], { replaceUrl: true });
-          } else {
-            this.router.navigate(['/']);
-          }
-        }, 1000);
+        setTimeout(() => this.router.navigate([this.rutaSegunRol()], { replaceUrl: true }), 1000);
       },
       error: (error) => {
-        console.error('Error en el inicio de sesion:', error);
-
-        const mensaje =
-          typeof error.error === 'string'
-            ? error.error
-            : error.error?.message ?? 'Ocurrio un error durante el inicio de sesion';
-
-        console.error('Mensaje del backend:', mensaje);
-
-        this.mensajeError.set(mensaje);
+        this.cargando.set(false);
+        this.mensajeError.set(mensajeDeErrorLogin(error));
       }
     });
   }
+
+  private rutaSegunRol(): string {
+    switch (this.auth.getRole()) {
+      case 'ADMIN': return '/admin/resumen';
+      case 'AGENDADOR': return '/agendador/resumen';
+      case 'MEDICO': return '/medico';
+      case 'THERAPIST': return '/terapista/historial';
+      default: return '/';
+    }
+  }
+}
+
+/** Traduce el error de Keycloak a un mensaje claro para la persona usuaria. */
+export function mensajeDeErrorLogin(error: { status?: number; error?: { error?: string } }): string {
+  if (error.status === 401 || error.error?.error === 'invalid_grant') {
+    return 'Correo o contraseña incorrectos.';
+  }
+  if (error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504) {
+    return 'El servidor de autenticación está iniciando. Espera un par de minutos e inténtalo de nuevo.';
+  }
+  return 'Ocurrió un error durante el inicio de sesión. Inténtalo de nuevo.';
 }

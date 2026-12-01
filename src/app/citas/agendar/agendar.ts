@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { CitasService, Franja, Cita, Doctor } from '../../core/services/citas';
 import { ToastrService } from '@iqx-limited/ngx-toastr';
+import { leerMensajeDeError } from '../../medico/leer-mensaje-error';
 
 /** Paso actual del asistente de agendamiento (solo para el indicador visual). */
 type Paso = 1 | 2 | 3 | 4;
@@ -130,8 +131,10 @@ export class AgendarCita implements OnInit {
   }
 
   // ---------- Paso 3: horarios ----------
-  buscarFranjas(): void {
-    this.mensajeError.set('');
+  buscarFranjas(limpiarError = true): void {
+    if (limpiarError) {
+      this.mensajeError.set('');
+    }
     this.franjas.set([]);
     this.franjaSeleccionada.set(null);
     this.citaConfirmada.set(null);
@@ -150,10 +153,10 @@ export class AgendarCita implements OnInit {
         this.busquedaRealizada.set(true);
         this.cargandoFranjas.set(false);
       },
-      error: (error) => {
+      error: async (error) => {
         console.error('Error al obtener franjas:', error);
         this.mensajeError.set(
-          error.error?.message ?? 'No se pudieron cargar los horarios disponibles'
+          await leerMensajeDeError(error, 'No se pudieron cargar los horarios disponibles')
         );
         this.busquedaRealizada.set(true);
         this.cargandoFranjas.set(false);
@@ -195,17 +198,17 @@ export class AgendarCita implements OnInit {
           '¡Cita agendada!'
         );
       },
-      error: (error) => {
+      error: async (error) => {
         console.error('Error al agendar cita:', error);
         const mensaje =
-          typeof error.error === 'string'
+          typeof error?.error === 'string'
             ? error.error
-            : error.error?.message ?? 'No se pudo agendar la cita';
+            : await leerMensajeDeError(error, 'No se pudo agendar la cita');
         this.agendando.set(false);
         this.mensajeError.set(mensaje);
         this.toastr.error(mensaje, 'Error al agendar');
-        // Refresca los horarios por si alguien más tomó ese espacio
-        this.buscarFranjas();
+        // Refresca los horarios sin limpiar el mensaje de error recién mostrado
+        this.buscarFranjas(false);
       },
     });
   }

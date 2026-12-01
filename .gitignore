@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Pruebas e2e (Playwright)
+test-results/
+e2e/informe-aceptacion/
+playwright-report/

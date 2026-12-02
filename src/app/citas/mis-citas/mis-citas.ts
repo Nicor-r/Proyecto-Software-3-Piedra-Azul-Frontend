@@ -5,6 +5,7 @@ import { RouterLink, Router } from '@angular/router';
 import { ToastrService } from '@iqx-limited/ngx-toastr';
 import { CitasService, Cita, Doctor } from '../../core/services/citas';
 import { Auth } from '../../core/services/auth';
+import { CodigoMotivo, MotivoCancelacion, PoliticaCancelacionService,} from '../../core/services/politica-cancelacion';
 
 type Pestana = 'proximas' | 'anteriores';
 
@@ -21,15 +22,37 @@ export class MisCitas implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly esNavegador = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly router = inject(Router);
-  private readonly HORAS_MIN_ANTELACION = 48;
-  readonly motivoValido = computed(() => this.motivo().trim().length >= 10);
+  private readonly politicaService = inject(PoliticaCancelacionService);
+
+  // ---------- CR-01: política de cancelación leída del backend ----------
+  /** Horas mínimas vigentes; null mientras no se ha cargado. */
+  horasMinimas = signal<number | null>(null);
+  motivos = signal<MotivoCancelacion[]>([]);
+  motivoSeleccionado = signal<CodigoMotivo | ''>('');
+  detalle = signal('');
+
+  /** "48 horas" o "1 hora", para los mensajes. */
+  readonly textoPlazo = computed(() => {
+    const horas = this.horasMinimas();
+    if (horas === null) return '';
+    return horas === 1 ? '1 hora' : `${horas} horas`;
+  });
+
+  /** Solo "Otro" obliga a escribir el motivo (lo dice el backend en requiereDetalle). */
+  readonly requiereDetalle = computed(
+    () => this.motivos().find((m) => m.codigo === this.motivoSeleccionado())?.requiereDetalle ?? false
+  );
+
+  readonly motivoValido = computed(
+    () => this.motivoSeleccionado() !== '' && (!this.requiereDetalle() || this.detalle().trim().length > 0)
+  );
+  
 
   citas = signal<Cita[]>([]);
   cargando = signal(true);
   mensajeError = signal('');
   pestana = signal<Pestana>('proximas');
   citaACancelar = signal<Cita | null>(null);
-  motivo = signal('');
   cancelando = signal(false);
   errorCancelacion = signal('');
 
@@ -80,6 +103,7 @@ export class MisCitas implements OnInit {
   }
 
   cargarCitas(): void {
+    this.cargarPolitica();
     this.cargando.set(true);
     this.mensajeError.set('');
 
@@ -104,6 +128,17 @@ export class MisCitas implements OnInit {
     });
   }
 
+  /** Pide al backend el plazo vigente y la lista de motivos (CR-01). */
+  private cargarPolitica(): void {
+    this.politicaService.obtenerPolitica().subscribe({
+      next: (politica) => {
+        this.horasMinimas.set(politica.horasMinimas);
+        this.motivos.set(politica.motivos);
+      },
+      error: (error) => console.error('Error al cargar la política de cancelación:', error),
+    });
+  }
+
   cambiarPestana(pestana: Pestana): void {
     this.pestana.set(pestana);
   }
@@ -122,51 +157,66 @@ export class MisCitas implements OnInit {
   // Cancelaciones y utilidades de cancelaciones
 
   puedeCancelar(cita: Cita): boolean {
-  const limite = Date.now() + this.HORAS_MIN_ANTELACION * 60 * 60 * 1000;
-  return this.momento(cita) >= limite;
+    const horas = this.horasMinimas();
+    if (horas === null) return false;
+    const limite = Date.now() + horas * 60 * 60 * 1000;
+    return this.momento(cita) >= limite;
   }
 
-abrirConfirmacion(cita: Cita): void {
-  if (!this.puedeCancelar(cita)) return;
-  this.motivo.set('');
-  this.errorCancelacion.set('');
-  this.citaACancelar.set(cita);
-}
+  abrirConfirmacion(cita: Cita): void {
+    if (!this.puedeCancelar(cita)) return;
+    this.motivoSeleccionado.set('');
+    this.detalle.set('');
+    this.errorCancelacion.set('');
+    this.citaACancelar.set(cita);
+  }
 
-@HostListener('document:keydown.escape')
-cerrarConfirmacion(): void {
-  if (this.cancelando()) return;
-  this.citaACancelar.set(null);
-}
+  elegirMotivo(codigo: string): void {
+    this.motivoSeleccionado.set(codigo as CodigoMotivo | '');
+    this.detalle.set('');
+  }
 
-confirmarCancelacion(): void {
-  const cita = this.citaACancelar();
-  if (!cita || !this.motivoValido()) return;
+  @HostListener('document:keydown.escape')
+  cerrarConfirmacion(): void {
+    if (this.cancelando()) return;
+    this.citaACancelar.set(null);
+  }
 
-  this.errorCancelacion.set('');
-  this.cancelando.set(true);
+  confirmarCancelacion(): void {
+    const cita = this.citaACancelar();
+    const motivo = this.motivoSeleccionado();
+    if (!cita || motivo === '' || !this.motivoValido()) return;
 
-  this.citasService
-    .cancelarCitaPaciente({ citaId: cita.id, motivo: this.motivo().trim() })
-    .subscribe({
-      next: () => {
-        this.cancelando.set(false);
-        this.citaACancelar.set(null);
-        this.toastr.success('Tu cita fue cancelada correctamente', 'Cita cancelada');
-        this.cargarCitas();
-      },
-      error: (error) => {
-        console.error('Error al cancelar cita:', error);
-        const mensaje =
-          typeof error.error === 'string'
-            ? error.error
-            : error.error?.message ?? 'No se pudo cancelar la cita';
-        this.cancelando.set(false);
-        this.errorCancelacion.set(mensaje);
-        this.toastr.error(mensaje, 'Error al cancelar');
-      },
-    });
-}
+    this.errorCancelacion.set('');
+    this.cancelando.set(true);
+
+    this.citasService
+      .cancelarCitaPaciente({
+        citaId: cita.id,
+        motivo,
+        detalle: this.requiereDetalle() ? this.detalle().trim() : undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.cancelando.set(false);
+          this.citaACancelar.set(null);
+          this.toastr.success('Tu cita fue cancelada correctamente', 'Cita cancelada');
+          this.cargarCitas();
+        },
+        error: (error) => {
+          console.error('Error al cancelar cita:', error);
+          const mensaje =
+            typeof error.error === 'string'
+              ? error.error
+              : error.error?.message ?? 'No se pudo cancelar la cita';
+          this.cancelando.set(false);
+          this.errorCancelacion.set(mensaje);
+          this.toastr.error(mensaje, 'Error al cancelar');
+          // Por si el administrador cambió el plazo mientras la página estaba abierta
+          this.cargarPolitica();
+        },
+      });
+  }
 
   // ---------- Formatos ----------
 

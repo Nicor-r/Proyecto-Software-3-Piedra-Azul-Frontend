@@ -329,3 +329,10 @@
   width: 1.1em;
   height: 1.1em;
 }
+
+/* CR-01: botón de la tarjeta "Política de cancelación" */
+.politica__acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1em;
+}

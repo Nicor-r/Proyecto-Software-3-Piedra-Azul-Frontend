@@ -16,6 +16,11 @@ import {
   DoctorResponse,
   ScheduleConfigService,
 } from '../../core/services/schedule-config';
+import {
+  PLAZO_HORAS_MAX,
+  PLAZO_HORAS_MIN,
+  PoliticaCancelacionService,
+} from '../../core/services/politica-cancelacion';
 
 const INTERVALO_MIN = 10;
 const INTERVALO_MAX = 120;
@@ -93,6 +98,28 @@ export class Configuracion implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly scheduleConfigService = inject(ScheduleConfigService);
 
+  private readonly politicaCancelacionService = inject(PoliticaCancelacionService);
+
+  // ---------- CR-01: plazo mínimo de cancelación ----------
+  readonly plazoMin = PLAZO_HORAS_MIN;
+  readonly plazoMax = PLAZO_HORAS_MAX;
+
+  guardandoPlazo = signal(false);
+  mensajePlazoExito = signal('');
+  mensajePlazoError = signal('');
+
+  plazoForm: FormGroup = this.fb.group({
+    horasMinimas: [
+      48,
+      [
+        Validators.required,
+        enteroPositivoValidator(),
+        Validators.min(PLAZO_HORAS_MIN),
+        Validators.max(PLAZO_HORAS_MAX),
+      ],
+    ],
+  });
+
   readonly diasSemana = DIAS_SEMANA;
   readonly opcionesVentana = [1, 2, 3, 4, 6, 8, 10, 12];
 
@@ -109,6 +136,7 @@ export class Configuracion implements OnInit {
   paneles: PanelDoctor[] = [];
 
   ngOnInit(): void {
+    this.cargarPlazo();
     this.cargarDatos();
   }
 
@@ -222,9 +250,9 @@ export class Configuracion implements OnInit {
   }
 
   errorCampo(panel: PanelDoctor, campo: string): boolean {
-  const control = panel.form.get(campo);
-  return !!control?.invalid && !!(control?.touched || control?.dirty);
-}
+    const control = panel.form.get(campo);
+    return !!control?.invalid && !!(control?.touched || control?.dirty);
+  }
 
   errorFranjaHoraria(panel: PanelDoctor): boolean {
     return (
@@ -338,4 +366,47 @@ export class Configuracion implements OnInit {
     // "08:00" -> "08:00:00" (formato esperado por el backend)
     return horaCorta?.length === 5 ? `${horaCorta}:00` : horaCorta;
   }
+
+  // ---------- CR-01: plazo mínimo de cancelación ----------
+
+  private cargarPlazo(): void {
+    this.politicaCancelacionService.obtenerPlazo().subscribe({
+      next: (plazo) => this.plazoForm.patchValue({ horasMinimas: plazo.horasMinimas }),
+      error: () => this.mensajePlazoError.set('No se pudo cargar el plazo de cancelación.'),
+    });
+  }
+
+  get plazoInvalido(): boolean {
+    const control = this.plazoForm.get('horasMinimas');
+    return !!control?.invalid && !!control?.touched;
+  }
+
+  guardarPlazo(): void {
+    this.mensajePlazoExito.set('');
+    this.mensajePlazoError.set('');
+
+    this.plazoForm.markAllAsTouched();
+    if (this.plazoForm.invalid) {
+      return;
+    }
+
+    const horas = Number(this.plazoForm.get('horasMinimas')?.value);
+    this.guardandoPlazo.set(true);
+
+    this.politicaCancelacionService.actualizarPlazo(horas).subscribe({
+      next: (plazo) => {
+        this.guardandoPlazo.set(false);
+        this.plazoForm.patchValue({ horasMinimas: plazo.horasMinimas });
+        this.mensajePlazoExito.set(
+          `Plazo actualizado. Desde ahora los pacientes pueden cancelar hasta ${plazo.horasMinimas} horas antes de su cita.`
+        );
+      },
+      error: (error) => {
+        this.guardandoPlazo.set(false);
+        this.mensajePlazoError.set(error?.error?.message ?? 'No se pudo guardar el plazo de cancelación.');
+      },
+    });
+  }
+
+
 }

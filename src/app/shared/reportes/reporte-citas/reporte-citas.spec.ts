@@ -114,11 +114,8 @@ describe('ReporteCitasComponent', () => {
       tipo: 'POR_MES',
     });
 
-    const opcionDoctor: HTMLOptionElement | null = fixture.nativeElement.querySelector(
-      'option[value="POR_DOCTOR"]'
-    );
-    expect(opcionDoctor?.disabled).toBe(true);
-    expect(opcionDoctor?.title).toBe('Próximamente');
+    // Solo existe un tipo de reporte (por mes y médico): no se muestra el selector "Tipo"
+    expect(fixture.nativeElement.querySelector('#tipo')).toBeNull();
   });
 
   it('no dispara consulta al cambiar filtros hasta hacer clic en Buscar', () => {

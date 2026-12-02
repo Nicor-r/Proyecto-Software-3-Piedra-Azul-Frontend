@@ -18,6 +18,49 @@
     <p class="config__mensaje config__mensaje--error" *ngIf="mensajeGlobalError()">
       {{ mensajeGlobalError() }}
     </p>
+      
+    <!-- CR-01: plazo mínimo de cancelación -->
+    <section class="tarjeta">
+      <h3>
+        <span class="tarjeta__icono">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 6v6l4 2" />
+          </svg>
+        </span>
+        Política de cancelación
+      </h3>
+      <p class="tarjeta__descripcion">
+        Con cuántas horas de anticipación un paciente puede cancelar su cita. El cambio aplica de inmediato.
+      </p>
+
+      <p class="config__mensaje config__mensaje--exito" *ngIf="mensajePlazoExito()">{{ mensajePlazoExito() }}</p>
+      <p class="config__mensaje config__mensaje--error" *ngIf="mensajePlazoError()">{{ mensajePlazoError() }}</p>
+
+      <form [formGroup]="plazoForm" class="config__campo-ventana" (ngSubmit)="guardarPlazo()">
+        <label for="plazo-horas">Permitir cancelar hasta</label>
+        <div class="intervalo-input">
+          <input
+            type="number"
+            id="plazo-horas"
+            formControlName="horasMinimas"
+            [min]="plazoMin"
+            [max]="plazoMax"
+            [class.input-invalido]="plazoInvalido"
+          />
+          <span>horas antes de la cita</span>
+        </div>
+      </form>
+      <p class="field-error" *ngIf="plazoInvalido">
+        El plazo debe ser un número entero entre {{ plazoMin }} y {{ plazoMax }} horas.
+      </p>
+
+      <div class="politica__acciones">
+        <button type="button" class="boton-guardar" [disabled]="guardandoPlazo()" (click)="guardarPlazo()">
+          {{ guardandoPlazo() ? 'Guardando…' : 'Guardar plazo' }}
+        </button>
+      </div>
+    </section>
 
     <section class="tarjeta">
       <h3>

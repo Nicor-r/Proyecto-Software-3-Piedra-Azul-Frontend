@@ -19,14 +19,7 @@
 
   <section class="tarjeta-filtro">
     <form [formGroup]="formulario" (ngSubmit)="buscar()" class="formulario-filtro" novalidate>
-      <div class="campo-grupo">
-        <label for="tipo">Tipo</label>
-        <select id="tipo" formControlName="tipo">
-          <option value="POR_MES">Por mes</option>
-          <option value="POR_DOCTOR" disabled title="Próximamente">Por doctor</option>
-        </select>
-      </div>
-
+      
       <div class="campo-grupo">
         <label for="medicoId">Médico</label>
         <select id="medicoId" formControlName="medicoId">

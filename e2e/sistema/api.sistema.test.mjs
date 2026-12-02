@@ -308,7 +308,7 @@ describe('Sistema Piedra Azul: API desplegada con Keycloak y PostgreSQL', { conc
   it('RF6: otro paciente no puede cancelar una cita ajena', { skip: !(hayPassword('PACIENTE') && process.env.E2E_REGISTRO_PASSWORD) && 'faltan contraseñas' }, async () => {
     const r = await http('PUT', `/api/citas/${flujo.citaId}/cancelar`, {
       token: await tokenDe('PACIENTE'),
-      json: { motivo: 'Intento de cancelar una cita que no es mía' },
+      json: { motivo: 'VIAJE' },
     });
 
     assert.equal(r.status, 403);
@@ -317,7 +317,7 @@ describe('Sistema Piedra Azul: API desplegada con Keycloak y PostgreSQL', { conc
   it('RF6: el paciente cancela con justificación y la franja queda libre otra vez', { skip: !process.env.E2E_REGISTRO_PASSWORD && 'falta E2E_REGISTRO_PASSWORD' }, async () => {
     const r = await http('PUT', `/api/citas/${flujo.citaId}/cancelar`, {
       token: flujo.token,
-      json: { motivo: 'Prueba automática de cancelación' },
+      json: { motivo: 'OTRO', detalle: 'Prueba automática de cancelación'},
     });
 
     assert.equal(r.status, 200, JSON.stringify(r.cuerpo));

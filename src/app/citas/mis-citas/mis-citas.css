@@ -487,7 +487,8 @@
   margin-bottom: 0.4em;
 }
 
-.modal textarea {
+.modal textarea,
+.modal select {
   width: 100%;
   box-sizing: border-box;
   padding: 0.7em 0.9em;
@@ -499,7 +500,8 @@
   resize: vertical;
 }
 
-.modal textarea:focus-visible {
+.modal textarea:focus-visible,
+.modal select:focus-visible {
   outline: 3px solid var(--azul-fondo);
   outline-offset: 1px;
   border-color: var(--azul-fondo);
@@ -535,4 +537,15 @@
   .pestana {
     padding: 0.6em 1.4em;
   }
+}
+
+/* CR-01: plazo vigente y detalle del motivo "Otro" */
+.modal__plazo {
+  font-size: 0.85em;
+  color: var(--texto-suave, #5b6b7b);
+  margin: 0 0 0.9em;
+}
+
+.modal__detalle {
+  margin-top: 0.8em;
 }

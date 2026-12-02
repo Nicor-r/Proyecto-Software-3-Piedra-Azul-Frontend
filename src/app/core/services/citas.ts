@@ -4,6 +4,7 @@ import { environment } from '../../../environments/environment';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { PacienteSugerencia } from './medico';
+import { CodigoMotivo } from './politica-cancelacion';
 
 export type { PacienteSugerencia } from './medico';
 
@@ -26,9 +27,9 @@ export interface AgendarCitaRequest {
 
 export interface CancelarCitaRequest {
   citaId: number;
-  motivo: string;
+  motivo: CodigoMotivo;
+  detalle?: string;
 }
-
 export interface Cita {
   id: number;
   pacienteId: string;
@@ -86,8 +87,11 @@ export class CitasService {
     return this.http.post<Cita>(`${this.apiUrl}/agendar`, datos);
   }
 
-cancelarCitaPaciente(datos: CancelarCitaRequest): Observable<Cita> {
-  return this.http.put<Cita>(`${this.apiUrl}/${datos.citaId}/cancelar`, { motivo: datos.motivo });
+  cancelarCitaPaciente(datos: CancelarCitaRequest): Observable<Cita> {
+    return this.http.put<Cita>(`${this.apiUrl}/${datos.citaId}/cancelar`, {
+      motivo: datos.motivo,
+      detalle: datos.detalle,
+    });
   }
 
   obtenerMisCitas(): Observable<Cita[]> {

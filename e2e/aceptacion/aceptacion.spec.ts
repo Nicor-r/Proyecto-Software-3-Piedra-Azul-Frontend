@@ -150,13 +150,15 @@ test.describe('RF2 y RF6: el paciente agenda y cancela una cita', () => {
     const botonCancelar = page.getByRole('button', { name: 'Cancelar', exact: true }).first();
     await expect(botonCancelar).toBeEnabled();
 
-    // ---- Cancelar con justificación (mínimo 10 caracteres) ---------------------------
+    // ---- Cancelar eligiendo el motivo de una lista (CR-01) ---------------------------
     await botonCancelar.click();
     await expect(page.getByRole('dialog')).toBeVisible();
     const confirmar = page.getByRole('button', { name: 'Sí, cancelar cita' });
-    await expect(confirmar).toBeDisabled(); // sin justificación no se puede confirmar
+    await expect(confirmar).toBeDisabled(); // sin motivo no se puede confirmar
 
-    await page.locator('#motivo').fill('Prueba de aceptación automática');
+    await page.locator('#motivo').selectOption('OTRO');
+    await expect(confirmar).toBeDisabled(); // «Otro» exige escribir el motivo
+    await page.locator('#detalle').fill('Prueba de aceptación automática');
     await expect(confirmar).toBeEnabled();
     await confirmar.click();
 

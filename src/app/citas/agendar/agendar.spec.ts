@@ -65,4 +65,24 @@ describe('AgendarCita', () => {
     const alerta = fixture.nativeElement.querySelector('.alerta--error');
     expect(alerta?.textContent).toContain(mensajeBackend);
   });
+
+  it('muestra en pantalla el mensaje HTTP 409 Conflict de CR-05 al fallar confirmarCita', async () => {
+    const mensajeConflict = 'El paciente ya tiene el límite de 2 citas activas permitidas';
+    mockCitasService.obtenerFranjasDisponibles = () => of([{ hora: '10:00:00', disponible: true }]);
+    mockCitasService.agendarCita = () =>
+      throwError(() => new HttpErrorResponse({ status: 409, error: { message: mensajeConflict } }));
+
+    component.elegirMedico({ id: 'doc-1', nombre: 'Dra. Ana Martinez', activo: true });
+    component.elegirFecha('2026-12-10');
+    component.seleccionarFranja({ hora: '10:00:00', disponible: true });
+
+    component.confirmarCita();
+    await Promise.resolve();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.mensajeError()).toBe(mensajeConflict);
+    const alerta = fixture.nativeElement.querySelector('.alerta--error');
+    expect(alerta?.textContent).toContain(mensajeConflict);
+  });
 });
